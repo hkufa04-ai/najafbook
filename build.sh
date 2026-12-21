@@ -2,8 +2,16 @@ set -e
 P=android
 mkdir -p $P/app/src/main/java/org/shia/library $P/app/src/main/assets $P/app/src/main/res/drawable $P/app/src/main/res/values
 cp index.html $P/app/src/main/assets/index.html
-cp node_modules/pdfjs-dist/legacy/build/pdf.min.js $P/app/src/main/assets/
-cp node_modules/pdfjs-dist/legacy/build/pdf.worker.min.js $P/app/src/main/assets/
+PD=node_modules/pdfjs-dist
+find $PD -name 'pdf*.min.js' | head -20
+SRC=""
+for d in es5/build legacy/build build; do
+  if [ -f "$PD/$d/pdf.min.js" ] && [ -f "$PD/$d/pdf.worker.min.js" ]; then SRC="$PD/$d"; break; fi
+done
+if [ -z "$SRC" ]; then echo "pdf.js files not found"; exit 1; fi
+echo "Using $SRC"
+cp "$SRC/pdf.min.js" $P/app/src/main/assets/
+cp "$SRC/pdf.worker.min.js" $P/app/src/main/assets/
 cat > $P/settings.gradle <<'EOF'
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
