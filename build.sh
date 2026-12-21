@@ -246,6 +246,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void keepOn(final boolean on) {
+            runOnUiThread(new Runnable() {
+                public void run() { web.setKeepScreenOn(on); }
+            });
+        }
+
+        @JavascriptInterface
         public void remove(String id) {
             new File(booksDir, safe(id) + ".pdf").delete();
         }
