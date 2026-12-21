@@ -69,6 +69,26 @@ a.sm{text-decoration:none}
 #bk.ltr #leaf{left:0;right:auto;-webkit-transform-origin:left center;transform-origin:left center}
 #bk.ltr #shd{left:0;right:auto;background:linear-gradient(to right,rgba(0,0,0,.5),rgba(0,0,0,0))}
 #bk.ltr #fs,#bk.ltr #fb{background:linear-gradient(270deg,rgba(0,0,0,.65),rgba(0,0,0,0) 70%)}
+
+/* v7 design */
+body{background:#0e2a24}
+#app{background:linear-gradient(180deg,#123c32,#0e2a24)}
+#bar{background:#0a201b;border-bottom:2px solid #c9a227}
+#ttl{color:#f2d58a}
+.btn{background:#17473c;color:#f6efe2;border-color:#c9a227}
+.row{min-height:0;padding:10px 12px 0;gap:10px}
+.row:after{display:none}
+.rowwrap{margin-bottom:0}
+.set{height:104px;background:linear-gradient(160deg,#1b5748,#123c32);border:1px solid rgba(201,162,39,.55);border-radius:14px;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+.set .sp{display:none}
+.set b{color:#f6efe2;font-size:18px;padding:8px 8px 22px}
+.set small{left:0;right:0;bottom:6px;text-align:center;color:#f2d58a}
+#cnt{color:#cfe3da;text-align:center}
+.list{background:#f6efe2;border-radius:14px;margin:0 10px 20px}
+#find{border-radius:12px}
+#reader{background:#0e2a24}
+#stage{background:#f6efe2}
+#txtpage{display:none;max-width:720px;margin:0 auto;padding:22px 20px 40px;font-size:21px;line-height:2;text-align:justify;white-space:pre-wrap;color:#2b1d0e}
 </style>
 <script src="pdf.min.js"></script>
 </head>
@@ -80,7 +100,7 @@ a.sm{text-decoration:none}
 <input type="file" id="fp" accept="application/pdf,.pdf" multiple hidden>
 <div id="reader">
   <div id="rbar"><button class="btn" id="rx" aria-label="إغلاق">✕</button><div id="rt"></div><button class="btn" id="zo" aria-label="تصغير">−</button><button class="btn" id="zi" aria-label="تكبير">+</button><button class="btn" id="rset" aria-label="الإعدادات">⚙</button><input id="pg" type="number" min="1" aria-label="رقم الصفحة"><span id="pc" style="min-width:34px"></span></div>
-  <div id="stage"><div id="bk"><canvas id="under"></canvas><div id="shd"></div><div id="leaf"><div class="face"><canvas id="lf"></canvas><div id="fs"></div></div><div class="face bkf"><div id="fb"></div></div></div></div><div id="msg"></div></div>
+  <div id="stage"><div id="bk"><canvas id="under"></canvas><div id="shd"></div><div id="leaf"><div class="face"><canvas id="lf"></canvas><div id="fs"></div></div><div class="face bkf"><div id="fb"></div></div></div></div><div id="txtpage"></div><div id="msg"></div></div>
 </div>
 <div id="dlg" role="dialog" aria-modal="true"><div class="box"><h3 id="dt"></h3><div id="ds"></div><ul id="dr"></ul>
 <input id="du" type="url" placeholder="رابط PDF مباشر" aria-label="رابط PDF مباشر">
@@ -161,7 +181,7 @@ function showShelf(){
     h+='</div></div>';
   }
   var have_n=0;for(var k2 in have)have_n++;
-  h+='<div id="cnt">عدد الأقسام: '+CATS.length+' — الكتب المحفوظة على جهازك: '+have_n+' — الإصدار 5</div>';
+  h+='<div id="cnt">عدد الأقسام: '+CATS.length+' — الكتب المحفوظة على جهازك: '+have_n+' — الإصدار 7</div>';
   $('view').innerHTML=h;
 }
 function rowHTML(b){
@@ -252,14 +272,25 @@ function autoDownload(id){
   var b=bookById(id);if(!b)return;dId=id;
   var t=b[1].replace(/\(.*?\)/g,'').replace(/["()]/g,' ').replace(/\s+/g,' ').trim();
   toast('جارٍ البحث عن «'+b[1]+'» وتنزيله…');
-  function fail(){toast('ما لقيته جاهزاً، اختر نسخة أو ملفاً من جهازك');showDlg(id)}
+  function fail(){
+    toast('أبحث في alfeker.net…');
+    netGet('https://alfeker.net/?s='+encodeURIComponent(t),function(ok,tx){
+      var m=tx&&tx.match(/href=["']([^"']+\.pdf[^"']*)["']/i);
+      if(!m){toast('ما لقيته جاهزاً، اختر نسخة أو ملفاً من جهازك');showDlg(id);return}
+      var url=m[1];if(url.indexOf('http')!==0)url='https://alfeker.net'+(url.charAt(0)==='/'?'':'/')+url;
+      netDownload(id,url,function(p){toast('جارٍ التنزيل من alfeker '+p+'%')},function(ok2){
+        if(!ok2){showDlg(id);return}
+        have[id]=1;if(AND)nat[id]=1;toast('تم تنزيل الكتاب');route();
+      });
+    });
+  }
   function tryDocs(docs,i){
     if(i>=docs.length){fail();return}
     netGet('https://archive.org/metadata/'+encodeURIComponent(docs[i].identifier),function(ok,tx){
       var files=[];try{files=JSON.parse(tx).files||[]}catch(e){}
-      var pdfs=files.filter(function(f){return /\.pdf$/i.test(f.name)&&parseInt(f.size,10)>0});
+      var pdfs=files.filter(function(f){return /(\_djvu\.txt|\.txt|\.pdf)$/i.test(f.name)&&parseInt(f.size,10)>0&&parseInt(f.size,10)<60000000});
       if(!pdfs.length){tryDocs(docs,i+1);return}
-      var pick=pdfs[0],rank={'Text PDF':3,'Additional Text PDF':2,'PDF':1};
+      var pick=pdfs[0],rank={'DjVuTXT':5,'Text':4,'EPUB':3,'Text PDF':2,'Additional Text PDF':1,'PDF':0};
       for(var j=1;j<pdfs.length;j++){if((rank[pdfs[j].format]||0)>(rank[pick.format]||0))pick=pdfs[j]}
       var url='https://archive.org/download/'+encodeURIComponent(docs[i].identifier)+'/'+pick.name.split('/').map(encodeURIComponent).join('/');
       netDownload(id,url,function(p){toast('جارٍ تنزيل «'+b[1]+'» '+p+'%')},function(ok2){
@@ -301,9 +332,9 @@ $('dr').onclick=function(e){
   var ident=t.getAttribute('data-ident');dStatus('جارٍ البحث عن ملف PDF…');
   netGet('https://archive.org/metadata/'+encodeURIComponent(ident),function(ok,tx){
     var files=[];try{files=JSON.parse(tx).files||[]}catch(e){}
-    var pdfs=files.filter(function(f){return /\.pdf$/i.test(f.name)&&parseInt(f.size,10)>0});
+    var pdfs=files.filter(function(f){return /(\_djvu\.txt|\.txt|\.pdf)$/i.test(f.name)&&parseInt(f.size,10)>0&&parseInt(f.size,10)<60000000});
     if(!pdfs.length){dStatus(ok?'لا يوجد ملف PDF في هذه النسخة، جرّب نسخة أخرى.':'تعذّر الاتصال بالإنترنت.');return}
-    var pick=pdfs[0],rank={'Text PDF':3,'Additional Text PDF':2,'PDF':1};
+    var pick=pdfs[0],rank={'DjVuTXT':5,'Text':4,'EPUB':3,'Text PDF':2,'Additional Text PDF':1,'PDF':0};
     for(var i=1;i<pdfs.length;i++){if((rank[pdfs[i].format]||0)>(rank[pick.format]||0))pick=pdfs[i]}
     startDownload('https://archive.org/download/'+encodeURIComponent(ident)+'/'+pick.name.split('/').map(encodeURIComponent).join('/'));
   });
@@ -314,9 +345,9 @@ $('dsr').onclick=function(){if(!dBusy)searchBook()};
 $('dcl').onclick=function(){if(!dBusy)closeDlg()};
 
 /* ---------- reader ---------- */
-var pdf=null,cur=1,zoom=1,busy=false,curId=null,S=null,TX=null,TY=0,TT=0,dragging=false;
+var pdf=null,cur=1,zoom=1,busy=false,curId=null,S=null,TX=null,TY=0,TT=0,dragging=false,txtPages=null;
 var under=$('under'),lf=$('lf'),leaf=$('leaf'),shd=$('shd'),fs=$('fs'),fb=$('fb'),bk=$('bk'),stg=$('stage');
-function closeReader(){$('reader').style.display='none';pdf=null;busy=false;S=null;leaf.style.display='none';shd.style.display='none'}
+function closeReader(){$('reader').style.display='none';pdf=null;txtPages=null;$('txtpage').style.display='none';busy=false;S=null;leaf.style.display='none';shd.style.display='none'}
 function loadBuf(id,cb){
   if(nat[id]){fetch('/books/'+id+'.pdf').then(function(r){return r.arrayBuffer()}).then(cb,function(){cb(null)});return}
   get('pdf',isNaN(id)?id:+id,function(bl){
@@ -331,6 +362,17 @@ function openBook(id){
   pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
   loadBuf(id,function(buf){
     if(!buf){$('msg').textContent='لم يُحفظ هذا الكتاب على جهازك بعد.';return}
+    var hd=new Uint8Array(buf.slice(0,4));
+    if(!(hd[0]===37&&hd[1]===80&&hd[2]===68&&hd[3]===70)){
+      var tx=new TextDecoder('utf-8').decode(buf);
+      txtPages=[];for(var i=0;i<tx.length;i+=1600)txtPages.push(tx.slice(i,i+1600));
+      if(!txtPages.length)txtPages=[''];
+      $('pg').max=txtPages.length;$('pc').textContent='/'+txtPages.length;
+      $('msg').style.display='none';bk.style.display='none';$('txtpage').style.display='block';
+      var p0=1;try{p0=parseInt(localStorage.getItem('p'+id),10)||1}catch(e){}
+      showTxt(Math.min(p0,txtPages.length));return;
+    }
+    $('txtpage').style.display='none';
     pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise.then(function(d){
       pdf=d;$('pg').max=d.numPages;$('pc').textContent='/'+d.numPages;$('msg').style.display='none';bk.style.display='block';
       var p=1;try{p=parseInt(localStorage.getItem('p'+id),10)||1}catch(e){}
@@ -348,7 +390,8 @@ function draw(n,cv,cb){
 function copyTo(a,b){b.width=a.width;b.height=a.height;b.style.width=a.style.width;b.style.height=a.style.height;b.getContext('2d').drawImage(a,0,0)}
 function fit(){bk.style.width=under.style.width;bk.style.height=under.style.height;leaf.style.width=under.style.width;leaf.style.height=under.style.height}
 function saved(){$('pg').value=cur;try{localStorage.setItem('p'+curId,String(cur))}catch(e){}}
-function show(n){
+function showTxt(n){cur=Math.max(1,Math.min(txtPages.length,n));$('txtpage').textContent=txtPages[cur-1];$('txtpage').style.fontSize=(parseInt(CFG.font,10)||20)+'px';saved();stg.scrollTop=0}
+function show(n){if(txtPages){showTxt(n);return}
   if(!pdf||busy)return;n=Math.max(1,Math.min(pdf.numPages,n));busy=true;
   draw(n,under,function(){fit();cur=n;busy=false;saved();stg.scrollTop=0});
 }
@@ -358,6 +401,7 @@ function setA(a){
   fs.style.opacity=a<90?(a/90*.5):0;fb.style.opacity=a>90?((180-a)/90*.5):0;shd.style.opacity=Math.sin(r)*.85;
 }
 function begin(dir,drag){
+  if(txtPages){var nt=cur+dir;if(nt<1||nt>txtPages.length)return false;showTxt(nt);return true}
   var t=cur+dir;if(!pdf||busy||t<1||t>pdf.numPages)return false;busy=true;
   S={dir:dir,t:t,a:dir>0?0:180,ready:false,drag:drag};
   var me=S;
